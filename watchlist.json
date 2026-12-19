@@ -2,7 +2,7 @@
   "appid": 730,
   "currency": 24,
   "items": [
-    { "name": "Chroma 2 Case", "below": 20, "above": 40 },
+    { "name": "Chroma 2 Case", "below": 20, "above": 1 },
     { "name": "AK-47 | Redline (Field-Tested)", "below": 1500, "above": 2500 }
   ]
 }
