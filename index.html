@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steam price watch</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2430;--mute:#66707d;--line:#d5dbe2;--up:#1f7a4d;--down:#b3362e;--blue:#2f5d8a}
+@media(prefers-color-scheme:dark){:root{--bg:#161b22;--panel:#1e252e;--ink:#e6eaf0;--mute:#8d98a6;--line:#303a46;--up:#4cc38a;--down:#ef7a70;--blue:#7fb0e0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:760px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 24px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.name{font-weight:600}
+.price{font-size:26px;font-weight:700}
+.low .price{color:var(--down)}.high .price{color:var(--up)}
+.status{font-size:13px;color:var(--mute)}
+.gauge{position:relative;height:8px;border-radius:4px;margin:18px 0 6px;background:linear-gradient(90deg,var(--down) 0 var(--lw),var(--line) var(--lw) var(--hw),var(--up) var(--hw) 100%);opacity:.9}
+.dot{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+svg{width:100%;height:70px;margin-top:12px;display:block}
+.err{color:var(--down)}
+</style></head><body><main>
+<h1>Steam price watch</h1>
+<p class="sub" id="sub">Loading…</p>
+<div id="list"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function spark(h){
+  if(h.length<2)return"";
+  const xs=h.map(p=>p[0]),ys=h.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),dy=(y1-y0)||1;
+  const pts=h.map(p=>`${((p[0]-x0)/((x1-x0)||1)*300).toFixed(1)},${(66-((p[1]-y0)/dy)*60).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 300 70" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function card(name,r){
+  const lo=r.below,hi=r.above,p=r.price;
+  let gauge="";
+  if(lo!=null&&hi!=null){
+    const span=hi-lo,min=lo-span*.25,max=hi+span*.25;
+    const pct=v=>Math.max(0,Math.min(100,(v-min)/(max-min)*100));
+    gauge=`<div class="gauge" style="--lw:${pct(lo)}%;--hw:${pct(hi)}%"><div class="dot" style="left:${pct(p)}%"></div></div>
+    <div class="ends"><span>Alert below ${lo}</span><span>Alert above ${hi}</span></div>`;
+  }else{
+    gauge=`<div class="ends" style="margin-top:12px"><span>${lo!=null?"Alert below "+lo:""}</span><span>${hi!=null?"Alert above "+hi:""}</span></div>`;
+  }
+  const msg={low:"Below your target",high:"Above your target",ok:"Within range"}[r.state];
+  return `<section class="item ${r.state}"><div class="top"><span class="name"></span>
+  <span class="price">${r.text??"–"}</span></div>
+  <div class="status">${msg} · volume ${r.volume}</div>${gauge}${spark(r.history||[])}</section>`;
+}
+async function load(){
+  try{
+    const d=await (await fetch("data.json?"+Date.now())).json();
+    const names=Object.keys(d.items);
+    $("list").innerHTML=names.map(n=>card(n,d.items[n])).join("")||"<p>No items yet. Add some to watchlist.json.</p>";
+    document.querySelectorAll(".name").forEach((el,i)=>el.textContent=names[i]);
+    $("sub").textContent="Last checked "+new Date(d.updated*1000).toLocaleString();
+  }catch(e){$("sub").innerHTML='<span class="err">No data yet. Run the "Track Steam prices" workflow once from the Actions tab.</span>'}
+}
+load();setInterval(load,60000);
+</script></body></html>
